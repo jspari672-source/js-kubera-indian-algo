@@ -1,1 +1,21 @@
-{}
+{
+  "active_date": "2026-12-02",
+  "options_sent_today": 0,
+  "last_option_ts": 1796207753.008428,
+  "fund_cache": {
+    "HINDALCO.NS": {
+      "ok": true,
+      "pe": "10.7",
+      "roe": "13.0%",
+      "ts": 1796207768.818027
+    },
+    "KOTAKBANK.NS": {
+      "ok": true,
+      "pe": "23.7",
+      "roe": "11.8%",
+      "ts": 1796207769.091932
+    }
+  },
+  "FAST_HINDALCO.NS": 1796207753.008428,
+  "SWING_KOTAKBANK.NS": 1796207753.008428
+}
