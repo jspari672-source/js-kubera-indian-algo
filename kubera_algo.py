@@ -8,7 +8,7 @@ import yfinance as yf
 
 # ==============================================================================
 # JS MASTER INDIAN SHARE MARKET ALGO BOT v4 (TRUE 24x7 LIVE + NEXT-DAY PLANNER)
-# Option Trading + 1-4 Day Fast Stocks + Swing Trading + 4-Layer Anti-Hunt SL
+# Weekly Expiry Options + 1-4 Day Fast Stocks + Swing Trading + SR Channel + EMA 9/15
 # ==============================================================================
 CFG = {
     "telegram_token": os.getenv("TELEGRAM_TOKEN", "9052640999:AAHB6cRVO4KrgUplHhZi3vB0a70A-m9JGWE").strip(),
@@ -37,11 +37,10 @@ CFG = {
     "after_hours_cooldown_mins": 180,  # Market band hone ke baad har 3 ghante mein Next-Day Plan
 }
 
-# --- 3 MAJOR INDIAN INDICES FOR OPTIONS ---
+# --- WEEKLY EXPIRY INDICES ONLY (₹500 - ₹1,000 BUDGET FRIENDLY) ---
 INDICES = {
-    "NIFTY 50":   {"yf": "^NSEI",    "step": 50,  "lot": 75},
-    "BANK NIFTY": {"yf": "^NSEBANK", "step": 100, "lot": 30},
-    "SENSEX":     {"yf": "^BSESN",   "step": 100, "lot": 20},
+    "NIFTY 50": {"yf": "^NSEI",  "step": 50,  "lot": 75, "expiry": "Weekly Expiry (Thursday)"},
+    "SENSEX":   {"yf": "^BSESN", "step": 100, "lot": 20, "expiry": "Weekly Expiry (Tuesday)"},
 }
 
 # --- COMPLETE NIFTY 50 UNIVERSE ---
@@ -156,6 +155,50 @@ def add_indicators(df):
     return df
 
 # ==============================================================================
+# ADDED: SR CHANNEL (10) + EMA CROSS (9, 15) ENGINE
+# ==============================================================================
+def get_sr_channel_and_ema915(df):
+    lookback = df.iloc[-11:-1]
+    res_top = round(float(lookback["high"].max()), 2)
+    res_bot = round(float(lookback[["open", "close"]].max(axis=1).max()), 2)
+    sup_bot = round(float(lookback["low"].min()), 2)
+    sup_top = round(float(lookback[["open", "close"]].min(axis=1).min()), 2)
+
+    curr = df.iloc[-1]
+    prev = df.iloc[-2]
+    close_v = float(curr["close"])
+    ema9_now, ema15_now = float(curr["ema9"]), float(curr["ema15"])
+    ema9_prev, ema15_prev = float(prev["ema9"]), float(prev["ema15"])
+
+    bull_cross = (ema9_prev <= ema15_prev) and (ema9_now > ema15_now)
+    bear_cross = (ema9_prev >= ema15_prev) and (ema9_now < ema15_now)
+    res_break = close_v > res_top
+    sup_break = close_v < sup_bot
+
+    if res_break and ema9_now > ema15_now:
+        status = "SR RESISTANCE BREAKOUT + EMA 9/15 BUY 🚀"
+    elif sup_break and ema9_now < ema15_now:
+        status = "SR SUPPORT BREAKDOWN + EMA 9/15 SELL 📉"
+    elif bull_cross:
+        status = "FRESH EMA 9/15 BULLISH CROSS ⚡"
+    elif bear_cross:
+        status = "FRESH EMA 9/15 BEARISH CROSS ⚡"
+    elif ema9_now > ema15_now:
+        status = "EMA 9 > EMA 15 BULLISH (SR Channel Active) ✅"
+    else:
+        status = "EMA 9 < EMA 15 BEARISH (SR Channel Active) 🔻"
+
+    return {
+        "res_zone": f"{res_bot}–{res_top}",
+        "sup_zone": f"{sup_bot}–{sup_top}",
+        "res_break": res_break,
+        "sup_break": sup_break,
+        "bull_cross": bull_cross,
+        "bear_cross": bear_cross,
+        "status": status
+    }
+
+# ==============================================================================
 # 1. LIVE MARKET PULSE & INDIA VIX SENTIMENT ENGINE
 # ==============================================================================
 def get_market_pulse():
@@ -250,7 +293,7 @@ def calc_anti_hunt_levels(df_main, df_daily, entry, direction, buffer_mult=1.0):
     return sl, t1, t2, t3, trap_note
 
 # ==============================================================================
-# 4. OPTION TRADING SCANNER (LIVE + NEXT-DAY ADVANCE SETUP)
+# 4. WEEKLY EXPIRY OPTION SCANNER (NIFTY 50 & SENSEX + SR CHANNEL + EMA 9/15)
 # ==============================================================================
 def get_best_option_trade(vix_val, vix_status, buffer_mult, nifty_trend, market_live):
     candidates = []
@@ -259,11 +302,12 @@ def get_best_option_trade(vix_val, vix_status, buffer_mult, nifty_trend, market_
         df_15m = fetch_data(meta["yf"], interval="15m", period="10d")
         df_1h = fetch_data(meta["yf"], interval="1h", period="20d")
         df_1d = fetch_data(meta["yf"], interval="1d", period="1mo")
-        if df_15m is None or df_1h is None or len(df_15m) < 5:
+        if df_15m is None or df_1h is None or len(df_15m) < 15:
             continue
 
         df_15m = add_indicators(df_15m)
         df_1h = add_indicators(df_1h)
+        sr_ema = get_sr_channel_and_ema915(df_15m)
         c15 = df_15m.iloc[-1]
         c1h = df_1h.iloc[-1]
         recent_15 = df_15m.iloc[-4:]
@@ -291,6 +335,10 @@ def get_best_option_trade(vix_val, vix_status, buffer_mult, nifty_trend, market_
         if (recent_15["ema9"] >= recent_15["ema15"]).any() and c15["ema9"] < c15["ema15"]:
             bear_score += 25
 
+        # SR Channel (10) Breakout / Breakdown Bonus
+        if sr_ema["res_break"]: bull_score += 15
+        if sr_ema["sup_break"]: bear_score += 15
+
         if 52 <= rsi_val <= 74: bull_score += 15
         elif 26 <= rsi_val <= 48: bear_score += 15
 
@@ -303,13 +351,13 @@ def get_best_option_trade(vix_val, vix_status, buffer_mult, nifty_trend, market_
             direction, score = "SELL", bear_score
 
         setup_grade = "A+ CONFIRM BREAKOUT 🔥" if score >= 85 else "A-GRADE MOMENTUM SETUP ✅"
-        candidates.append((score, setup_grade, name, meta, df_15m, df_1d, c15, direction))
+        candidates.append((score, setup_grade, name, meta, df_15m, df_1d, c15, direction, sr_ema))
 
     if not candidates:
         return None
 
     candidates.sort(key=lambda x: x[0], reverse=True)
-    score, setup_grade, name, meta, df_15m, df_1d, c15, direction = candidates[0]
+    score, setup_grade, name, meta, df_15m, df_1d, c15, direction, sr_ema = candidates[0]
 
     spot = round(float(c15["close"]), 2)
     sl, t1, t2, t3, trap_note = calc_anti_hunt_levels(df_15m, df_1d, spot, direction, buffer_mult)
@@ -320,10 +368,10 @@ def get_best_option_trade(vix_val, vix_status, buffer_mult, nifty_trend, market_
     atm = int(round(spot / step) * step)
 
     if direction == "BUY":
-        strike = atm + (step * 3 if name != "SENSEX" else step * 4)
+        strike = atm + (step * 2 if name == "NIFTY 50" else step * 3)
         opt_label = f"{strike} CE (CALL) 🟢"
     else:
-        strike = atm - (step * 3 if name != "SENSEX" else step * 4)
+        strike = atm - (step * 2 if name == "NIFTY 50" else step * 3)
         opt_label = f"{strike} PE (PUT) 🔴"
 
     ist_str = get_ist_now().strftime("%d-%b %I:%M %p IST")
@@ -331,8 +379,9 @@ def get_best_option_trade(vix_val, vix_status, buffer_mult, nifty_trend, market_
 
     return (
         f"🏆 <b>1. OPTION TRADING SIGNAL ({name})</b>\n"
+        f"📅 <b>Expiry Type:</b> {meta['expiry']}\n"
         f"📡 <b>Mode:</b> {session_tag}\n"
-        f"⭐ <b>Quality:</b> {setup_grade} (Score: {int(score)}/130)\n"
+        f"⭐ <b>Quality:</b> {setup_grade} (Score: {int(score)}/145)\n"
         f"💰 <b>Budget Plan:</b> ₹500 – ₹1,000 (1 Lot = {lot} Qty | Target Prem ~₹{target_prem})\n"
         f"🎯 <b>Action:</b> BUY <b>{opt_label}</b>\n"
         f"⏰ <b>Scan Time:</b> {ist_str}\n"
@@ -344,13 +393,15 @@ def get_best_option_trade(vix_val, vix_status, buffer_mult, nifty_trend, market_
         f"✅ <b>Spot Target 2:</b> {t2}\n"
         f"✅ <b>Spot Target 3:</b> {t3}\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"🧱 <b>SR Channel (10):</b> {sr_ema['status']}\n"
+        f"   <i>(Res: {sr_ema['res_zone']} | Sup: {sr_ema['sup_zone']})</i>\n"
         f"🌐 <b>Market Pulse:</b> Nifty {nifty_trend} | VIX {vix_val} ({vix_status})\n"
-        f"📊 <b>ADX:</b> {c15['adx']:.1f} | <b>RSI:</b> {c15['rsi']:.1f} | <b>VWAP:</b> Aligned\n"
-        f"⚠️ <i>Note: Market khulne par 9:20 AM ke baad spot level aur ₹{CFG['opt_budget_min']}–₹{CFG['opt_budget_max']} premium confirm karke entry lein.</i>"
+        f"📊 <b>ADX:</b> {c15['adx']:.1f} | <b>RSI:</b> {c15['rsi']:.1f} | <b>EMA9/15:</b> {c15['ema9']:.1f}/{c15['ema15']:.1f}\n"
+        f"⚠️ <i>Note: Weekly expiry mein ₹{CFG['opt_budget_min']}–₹{CFG['opt_budget_max']} premium confirm karke entry lein.</i>"
     )
 
 # ==============================================================================
-# 5 & 6. UNIFIED NIFTY 50 SCANNER (FAST STOCK + SWING TRADING)
+# 5 & 6. UNIFIED NIFTY 50 SCANNER (FAST STOCK + SWING TRADING + SR + EMA 9/15)
 # ==============================================================================
 def scan_best_stocks_and_swing(state, vix_val, buffer_mult, nifty_trend, now_ts, market_live):
     fast_candidates = []
@@ -365,6 +416,7 @@ def scan_best_stocks_and_swing(state, vix_val, buffer_mult, nifty_trend, now_ts,
             continue
 
         df_1d = add_indicators(df_1d)
+        sr_1d = get_sr_channel_and_ema915(df_1d)
         c1d = df_1d.iloc[-1]
         recent_1d = df_1d.iloc[-4:]
         price_1d = round(float(c1d["close"]), 2)
@@ -376,9 +428,9 @@ def scan_best_stocks_and_swing(state, vix_val, buffer_mult, nifty_trend, now_ts,
             adx_1d = float(c1d["adx"]) if not pd.isna(c1d["adx"]) else 15.0
             rsi_1d = float(c1d["rsi"]) if not pd.isna(c1d["rsi"]) else 50.0
 
-            if c1d["close"] > c1d["ema50"] and c1d["ema9"] > c1d["ema20"] and 45 <= rsi_1d <= 75:
-                s_score = adx_1d + (vol_1d * 15) + (20 if (recent_1d["ema9"] <= recent_1d["ema20"]).any() else 0)
-                swing_candidates.append((s_score, yf_sym, df_1d, price_1d, adx_1d, rsi_1d, vol_1d))
+            if c1d["close"] > c1d["ema50"] and c1d["ema9"] > c1d["ema15"] and c1d["ema9"] > c1d["ema20"] and 45 <= rsi_1d <= 75:
+                s_score = adx_1d + (vol_1d * 15) + (20 if (recent_1d["ema9"] <= recent_1d["ema15"]).any() else 0) + (15 if sr_1d["res_break"] else 0)
+                swing_candidates.append((s_score, yf_sym, df_1d, price_1d, adx_1d, rsi_1d, vol_1d, sr_1d))
 
         # --- B. 1-4 DAY FAST STOCK SCORE (₹80 to ₹2,000) ---
         fast_key = f"FAST_{yf_sym}"
@@ -386,6 +438,7 @@ def scan_best_stocks_and_swing(state, vix_val, buffer_mult, nifty_trend, now_ts,
             df_1h = fetch_data(yf_sym, interval="1h", period="25d")
             if df_1h is not None and len(df_1h) >= 55:
                 df_1h = add_indicators(df_1h)
+                sr_1h = get_sr_channel_and_ema915(df_1h)
                 c1h = df_1h.iloc[-1]
                 recent_1h = df_1h.iloc[-4:]
                 entry_1h = round(float(c1h["close"]), 2)
@@ -394,15 +447,15 @@ def scan_best_stocks_and_swing(state, vix_val, buffer_mult, nifty_trend, now_ts,
                 rsi_1h = float(c1h["rsi"]) if not pd.isna(c1h["rsi"]) else 50.0
 
                 if c1h["close"] > c1h["ema50"] and c1h["ema9"] > c1h["ema15"] and 48 <= rsi_1h <= 75:
-                    f_score = adx_1h + (vol_1h * 18) + (25 if (recent_1h["ema9"] <= recent_1h["ema15"]).any() else 0)
-                    fast_candidates.append((f_score, yf_sym, df_1h, df_1d, entry_1h, adx_1h, rsi_1h, vol_1h))
+                    f_score = adx_1h + (vol_1h * 18) + (25 if (recent_1h["ema9"] <= recent_1h["ema15"]).any() else 0) + (15 if sr_1h["res_break"] else 0)
+                    fast_candidates.append((f_score, yf_sym, df_1h, df_1d, entry_1h, adx_1h, rsi_1h, vol_1h, sr_1h))
 
     session_tag = "LIVE MARKET PICK 🟢" if market_live else "KAL KE LIYE STOCK PLAN 🌙"
 
     fast_msg = None
     if fast_candidates:
         fast_candidates.sort(key=lambda x: x[0], reverse=True)
-        for f_score, yf_sym, df_1h, df_1d, entry, adx_1h, rsi_1h, vol_1h in fast_candidates[:5]:
+        for f_score, yf_sym, df_1h, df_1d, entry, adx_1h, rsi_1h, vol_1h, sr_1h in fast_candidates[:5]:
             fund = check_fundamentals(yf_sym, state)
             if not fund["ok"]:
                 continue
@@ -424,6 +477,8 @@ def scan_best_stocks_and_swing(state, vix_val, buffer_mult, nifty_trend, now_ts,
                 f"✅ <b>Target 2 (2–3 Days):</b> ₹{t2} (+{round(((t2-entry)/entry)*100,1)}%)\n"
                 f"✅ <b>Target 3 (3–4 Days):</b> ₹{t3} (+{round(((t3-entry)/entry)*100,1)}%)\n"
                 f"━━━━━━━━━━━━━━━━━━━━\n"
+                f"🧱 <b>SR Channel (10) & EMA 9/15:</b> {sr_1h['status']}\n"
+                f"   <i>(Res: ₹{sr_1h['res_zone']} | Sup: ₹{sr_1h['sup_zone']})</i>\n"
                 f"📊 <b>Tech & Vol:</b> ADX {adx_1h:.1f} | RSI {rsi_1h:.1f} | Vol <b>{vol_1h:.1f}x 🔥</b>\n"
                 f"🏢 <b>Fundamentals:</b> Nifty 50 | P/E: {fund['pe']} | ROE: {fund['roe']} ✅"
             )
@@ -432,7 +487,7 @@ def scan_best_stocks_and_swing(state, vix_val, buffer_mult, nifty_trend, now_ts,
     swing_msg = None
     if swing_candidates:
         swing_candidates.sort(key=lambda x: x[0], reverse=True)
-        for s_score, yf_sym, df_1d, entry, adx_1d, rsi_1d, vol_1d in swing_candidates[:5]:
+        for s_score, yf_sym, df_1d, entry, adx_1d, rsi_1d, vol_1d, sr_1d in swing_candidates[:5]:
             fund = check_fundamentals(yf_sym, state)
             if not fund["ok"]:
                 continue
@@ -454,6 +509,8 @@ def scan_best_stocks_and_swing(state, vix_val, buffer_mult, nifty_trend, now_ts,
                 f"✅ <b>Target 2:</b> ₹{t2} (+{round(((t2-entry)/entry)*100,1)}%)\n"
                 f"✅ <b>Target 3:</b> ₹{t3} (+{round(((t3-entry)/entry)*100,1)}%)\n"
                 f"━━━━━━━━━━━━━━━━━━━━\n"
+                f"🧱 <b>SR Channel (10) & EMA 9/15:</b> {sr_1d['status']}\n"
+                f"   <i>(Res: ₹{sr_1d['res_zone']} | Sup: ₹{sr_1d['sup_zone']})</i>\n"
                 f"📊 <b>Daily Tech:</b> ADX {adx_1d:.1f} | RSI {rsi_1d:.1f} | Vol <b>{vol_1d:.1f}x 🔥</b>\n"
                 f"🏢 <b>Fundamentals:</b> Nifty 50 | P/E: {fund['pe']} | ROE: {fund['roe']} ✅"
             )
@@ -462,48 +519,38 @@ def scan_best_stocks_and_swing(state, vix_val, buffer_mult, nifty_trend, now_ts,
     return fast_msg, swing_msg
 
 # ==============================================================================
-# MASTER CONTROLLER (TRUE 24x7 RUNNER: LIVE + NEXT-DAY ADVANCE PLANNER)
+# MAIN 24x7 EXECUTION ENGINE
 # ==============================================================================
-def run_master_indian_bot():
-    ist = get_ist_now()
-    today_str = ist.strftime("%Y-%m-%d")
+def main():
     state = load_state()
+    ist_now = get_ist_now()
+    today_str = ist_now.strftime("%Y-%m-%d")
     now_ts = dt.datetime.now(dt.timezone.utc).timestamp()
     market_live = is_indian_market_open()
 
-    if state.get("active_date") != today_str:
-        state["active_date"] = today_str
+    if state.get("date") != today_str:
+        state["date"] = today_str
         state["options_sent_today"] = 0
 
     vix_val, vix_status, buffer_mult, nifty_trend = get_market_pulse()
-    sent_count = 0
 
-    # 1. OPTION TRADING SIGNAL (24x7: Live Market ya Kal Ke Liye Advance Setup)
-    opt_cd_secs = (CFG["option_cooldown_mins"] if market_live else CFG["after_hours_cooldown_mins"]) * 60
-    last_opt_ts = state.get("last_option_ts", 0)
-
-    if (now_ts - last_opt_ts) >= opt_cd_secs:
-        if (not market_live) or state.get("options_sent_today", 0) < CFG["max_options_per_day"]:
+    opt_cd = CFG["option_cooldown_mins"] * 60 if market_live else CFG["after_hours_cooldown_mins"] * 60
+    if (now_ts - state.get("last_opt_ts", 0)) >= opt_cd:
+        if not market_live or state.get("options_sent_today", 0) < CFG["max_options_per_day"]:
             opt_msg = get_best_option_trade(vix_val, vix_status, buffer_mult, nifty_trend, market_live)
             if opt_msg:
                 send_telegram(opt_msg)
+                state["last_opt_ts"] = now_ts
                 if market_live:
                     state["options_sent_today"] = state.get("options_sent_today", 0) + 1
-                state["last_option_ts"] = now_ts
-                sent_count += 1
 
-    # 2 & 3. 1-4 DAY FAST STOCK + SWING TRADING SIGNALS (24x7)
     fast_msg, swing_msg = scan_best_stocks_and_swing(state, vix_val, buffer_mult, nifty_trend, now_ts, market_live)
     if fast_msg:
         send_telegram(fast_msg)
-        sent_count += 1
     if swing_msg:
         send_telegram(swing_msg)
-        sent_count += 1
 
     save_state(state)
-    mode_lbl = "LIVE MARKET" if market_live else "24x7 NEXT-DAY PLANNER"
-    print(f"[{ist.strftime('%H:%M IST')}] [{mode_lbl}] Scan Complete. Signals Sent: {sent_count}")
 
 if __name__ == "__main__":
-    run_master_indian_bot()
+    main()
