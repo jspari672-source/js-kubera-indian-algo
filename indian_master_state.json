@@ -1,7 +1,7 @@
 {
-  "active_date": "2026-12-02",
-  "options_sent_today": 0,
-  "last_option_ts": 1796207753.008428,
+  "active_date": "2026-12-03",
+  "options_sent_today": 1,
+  "last_option_ts": 1796275032.262645,
   "fund_cache": {
     "HINDALCO.NS": {
       "ok": true,
@@ -20,11 +20,25 @@
       "pe": "40.7",
       "roe": "7.3%",
       "ts": 1796262568.229251
+    },
+    "BEL.NS": {
+      "ok": true,
+      "pe": "47.7",
+      "roe": "26.7%",
+      "ts": 1796275055.530631
+    },
+    "BPCL.NS": {
+      "ok": true,
+      "pe": "8.4",
+      "roe": "16.2%",
+      "ts": 1796275056.061595
     }
   },
   "FAST_HINDALCO.NS": 1796262549.897125,
   "SWING_KOTAKBANK.NS": 1796234949.975753,
   "date": "2026-12-03",
   "last_opt_ts": 1796262549.897125,
-  "SWING_DRREDDY.NS": 1796262549.897125
+  "SWING_DRREDDY.NS": 1796262549.897125,
+  "FAST_BEL.NS": 1796275032.262645,
+  "SWING_BPCL.NS": 1796275032.262645
 }
