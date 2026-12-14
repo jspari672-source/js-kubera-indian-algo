@@ -28,7 +28,7 @@ CAPITAL = float(os.getenv("CAPITAL", 3000))       # your real capital
 RISK_PCT = float(os.getenv("RISK_PCT", 2.0))      # 2% per trade (recommended 1-2%)
 MAX_OPEN_TRADES = int(os.getenv("MAX_OPEN_TRADES", 2))
 MAX_OPEN_RISK_PCT = float(os.getenv("MAX_OPEN_RISK_PCT", 5.0))
-MIN_SCORE = float(os.getenv("MIN_SCORE", 8.5))    # confidence threshold
+MIN_SCORE = float(os.getenv("MIN_SCORE", 7.5))    # confidence threshold
 HOLD_DAYS = int(os.getenv("HOLD_DAYS", 5))        # 1 week = 5 trading days
 
 # ========================================================
