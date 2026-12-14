@@ -24,15 +24,15 @@ JOURNAL_FILE = BASE_DIR / "guru_journal.csv"
 TELEGRAM_BOT_TOKEN = (os.getenv("TELEGRAM_TOKEN") or "9052640999:AAHB6cRVO4KrgUplHhZi3vB0a70A-m9JGWE").strip()
 TELEGRAM_CHAT_ID = (os.getenv("TELEGRAM_CHAT_ID") or "8614440597").strip()
 
-CAPITAL = float(os.getenv("CAPITAL", 3000))       # your real capital
-RISK_PCT = float(os.getenv("RISK_PCT", 2.0))      # 2% per trade (recommended 1-2%)
+CAPITAL = float(os.getenv("CAPITAL", 3000))        # your real capital
+RISK_PCT = float(os.getenv("RISK_PCT", 2.0))       # 2% risk per trade
 MAX_OPEN_TRADES = int(os.getenv("MAX_OPEN_TRADES", 2))
 MAX_OPEN_RISK_PCT = float(os.getenv("MAX_OPEN_RISK_PCT", 5.0))
-MIN_SCORE = float(os.getenv("MIN_SCORE", 7.5))    # confidence threshold (7.5 for testing)
-HOLD_DAYS = int(os.getenv("HOLD_DAYS", 5))        # 1 week = 5 trading days
+MIN_SCORE = float(os.getenv("MIN_SCORE", 7.5))     # confidence threshold for testing
+HOLD_DAYS = int(os.getenv("HOLD_DAYS", 5))         # 1 week = 5 trading days
 
 # ========================================================
-# 500 NSE STOCKS WATCHLIST
+# 500+ NSE STOCKS WATCHLIST
 # ========================================================
 WATCHLIST = [
     # LARGE CAP
@@ -124,67 +124,6 @@ WATCHLIST = [
     "WELENT", "WESTLIFE", "WHIRLPOOL", "WOCKPHARMA", "WONDERLA", "ZEEL", "ZFCVINDIA"
 ]
 WATCHLIST = list(dict.fromkeys(WATCHLIST))
-
-# ========================================================
-# KNOWLEDGE BASE (Glossary + Sector guide)
-# ========================================================
-GLOSSARY = {
-    "bull": "Bull market = market upar ja raha hai, log khareed rahe hain",
-    "bear": "Bear market = market gir raha hai (20%+ girawat)",
-    "support": "Wo price jahan se stock bar bar upar palatta hai (buyers aate hain)",
-    "resistance": "Wo price jahan se stock bar bar neeche aata hai (sellers aate hain)",
-    "breakout": "Price resistance ke upar volume ke saath nikle to breakout",
-    "breakdown": "Price support ke neeche volume ke saath toote to breakdown",
-    "stoploss": "Pehle se tay price jahan loss kaat kar nikal jao - sabse zaroori rule",
-    "target": "Wo price jahan profit book karna hai (T1/T2/T3 = alag hisse)",
-    "rr": "Risk:Reward - 1:2 matlab 1 rupya risk, 2 rupay reward",
-    "rsi": "0-100 momentum - 70+ overbought, 30- oversold",
-    "macd": "Trend + momentum - MACD line signal ke upar = bullish",
-    "ema": "Exponential Moving Average - 9/21 short, 50 medium, 200 long term",
-    "bollinger": "Price ke aas-paas upper/lower band - squeeze = bada move aane wala",
-    "adx": "Trend ki taqat - 25 se upar strong trend",
-    "atr": "Average True Range - stock roz kitna hilta hai (SL ke liye)",
-    "volume": "Kitne shares trade hue - volume ke bina breakout par bharosa kam",
-    "obv": "On Balance Volume - paisa andar ja raha hai ya bahar",
-    "pe": "Price/Earnings - kam PE sasta, lekin sector se compare karo",
-    "pb": "Price/Book - company ki book value se price ka ratio",
-    "roe": "Return on Equity - 15%+ achha maana jata hai",
-    "debt": "Debt/Equity - kam ho to behtar (zyada debt = zyada risk)",
-    "eps": "Earnings Per Share - har share ka profit",
-    "dividend": "Company profit ka hissa shareholders ko deti hai",
-    "marketcap": "Company ki total value - Large/Mid/Small cap",
-    "swing": "1 se 4 din ka fast momentum trade, trend ka ek hissa pakadna",
-    "intraday": "Usi din khareed ke usi din bechna",
-    "delivery": "Shares demat mein rakhna - agle din ya lambe time ke liye",
-    "short": "Pehle bechna, baad mein sasta khareedna - girawat se profit",
-    "fii": "Foreign Institutional Investors - inka net buying market ko support",
-    "dii": "Domestic Institutions (mutual funds, insurance)",
-    "vix": "Fear index - 20-25 se upar = market mein dar, risk kam rakho",
-    "smc": "Smart Money Concept - bade players ki chaal pakadna",
-    "bos": "Break of Structure - trend continuation ka signal",
-    "choch": "Change of Character - trend reversal ka pehla ishara",
-    "fvg": "Fair Value Gap - price ne tezi se move kiya, beech mein gap chhod diya",
-    "orderblock": "Wo zone jahan bade players ne orders lagaye (support/resistance)",
-    "liquidity": "Stop-loss ka jhund - bade players isko hunt karte hain",
-    "pivot": "Pichle din ke High/Low/Close se nikle support-resistance levels",
-    "fibonacci": "38.2%, 50%, 61.8% retracement levels jahan pullback ruk sakta hai",
-    "diversification": "Sab paise ek stock mein mat lagao",
-    "psychology": "Lalach aur dar sabse bade dushman - plan par tikke raho",
-}
-
-SECTOR_GUIDE = {
-    "Technology": "IT companies software services deti hain - US/Europe se revenue",
-    "Financial Services": "Banks/NBFC - interest se kamate hain, economy se juda",
-    "Energy": "Oil/Gas/Power - crude price aur demand par depend",
-    "Consumer Defensive": "FMCG - roz ki cheezein (soap, food) - recession-proof",
-    "Consumer Cyclical": "Auto, retail - economy strong ho to bikta hai",
-    "Healthcare": "Pharma/hospitals - defensive sector",
-    "Industrials": "Manufacturing, defense - capex cycle par depend",
-    "Basic Materials": "Metals, chemicals - commodity cycle",
-    "Real Estate": "Property - interest rate par sensitive",
-    "Communication Services": "Telecom, media - subscription model",
-    "Utilities": "Power, water - stable dividend stocks",
-}
 
 # ========================================================
 # TELEGRAM
@@ -329,34 +268,14 @@ def smc_analysis(df):
     return int(np.clip(score, -3, 3)), notes
 
 # ========================================================
-# MARKET CONTEXT
-# ========================================================
-@lru_cache(maxsize=1)
-def market_context():
-    ctx = {"nifty_trend": None, "vix": None}
-    try:
-        n = yf.Ticker("^NSEI").history(period="1y")["Close"].dropna()
-        if len(n) > 200:
-            ctx["nifty_trend"] = "Bullish" if n.iloc[-1] > ema(n, 200).iloc[-1] else "Bearish"
-    except Exception:
-        pass
-    try:
-        v = yf.Ticker("^INDIAVIX").history(period="5d")["Close"].dropna()
-        if len(v):
-            ctx["vix"] = float(v.iloc[-1])
-    except Exception:
-        pass
-    return ctx
-
-# ========================================================
-# FUNDAMENTALS + COMPANY PROFILE (FIXED!)
+# FUNDAMENTALS + COMPANY PROFILE (FIXED)
 # ========================================================
 def fundamentals(tk):
     try:
         i = tk.info
     except Exception:
         return None, [], "", ""
-    pts, n = 0, []   # <-- YAHAN FIX KIYA HAI (pehle 4 values thi)
+    pts, n = 0, []
     biz = (i.get("longBusinessSummary") or "").strip()
     biz_words = biz.split()
     biz = " ".join(biz_words[:40]) + ("..." if len(biz_words) > 40 else "")
@@ -367,7 +286,7 @@ def fundamentals(tk):
     pm, dy, ins = i.get("profitMargins"), i.get("dividendYield"), i.get("heldPercentInsiders")
     tgt = i.get("targetMeanPrice")
     mc = i.get("marketCap")
-    
+
     if pe:
         n.append(f"PE {pe:.1f}"); pts += 1 if pe < 30 else -1
     if pb:
@@ -383,7 +302,8 @@ def fundamentals(tk):
     if pm is not None:
         n.append(f"Margin {pm*100:.1f}%")
     if dy:
-        n.append(f"Div yield {dy*100:.2f}%")
+        dy_pct = dy if dy > 1 else dy * 100
+        n.append(f"Div yield {dy_pct:.2f}%")
     if ins:
         n.append(f"Promoter {ins*100:.1f}%")
     if tgt:
@@ -399,7 +319,7 @@ def fundamentals(tk):
     return label, n, biz, industry
 
 # ========================================================
-# HIT PROBABILITY (historical)
+# HIT PROBABILITY (historical 2y)
 # ========================================================
 def hit_probability(df, side, target_pct, days=5):
     closes = df["Close"].dropna().values
@@ -432,7 +352,7 @@ def analyze_stock(symbol):
         return {"sym": sym, "error": str(e)}
     if len(df) < 210:
         return {"sym": sym, "error": "Data kam hai"}
-    
+
     c = df["Close"]
     price = float(c.iloc[-1])
     e9, e21, e50, e200 = ema(c,9), ema(c,21), ema(c,50), ema(c,200)
@@ -444,7 +364,7 @@ def analyze_stock(symbol):
     st = supertrend(df)
     vol_avg = df["Volume"].rolling(20).mean()
     vol_ratio = float(df["Volume"].iloc[-1] / vol_avg.iloc[-1]) if vol_avg.iloc[-1] > 0 else 1.0
-    
+
     tech = 0
     if price > e200.iloc[-1]: tech += 2
     else: tech -= 2
@@ -465,22 +385,21 @@ def analyze_stock(symbol):
     else: tech -= 1
     if vol_ratio > 1.5: tech += 1
     elif vol_ratio < 0.7: tech -= 1
-    
+
     smc_score, smc_notes = smc_analysis(df)
     tech += smc_score
-    
     candle_score, candle_names = candle_patterns(df)
     tech += candle_score
-    
+
     fund_label, fund_notes, biz, industry = fundamentals(tk)
     fund_bonus = {"Strong": 2, "Average": 0, "Weak": -2}.get(fund_label, 0)
-    
+
     total = tech + fund_bonus
     signal = "BUY" if total >= 5 else "SELL" if total <= -5 else "WAIT"
-    
+
     sr_support = float(df["Low"].iloc[-20:].min())
     sr_resist = float(df["High"].iloc[-20:].max())
-    
+
     result = {
         "sym": sym, "price": round(price, 2), "signal": signal,
         "tech_score": tech, "total_score": total,
@@ -496,7 +415,7 @@ def analyze_stock(symbol):
         "ema50": round(float(e50.iloc[-1]), 2),
         "st": int(st.iloc[-1]),
     }
-    
+
     if signal in ("BUY", "SELL"):
         a_val = float(a.iloc[-1])
         if a_val <= 0: a_val = price * 0.015
@@ -506,14 +425,14 @@ def analyze_stock(symbol):
         t1 = price + sgn * risk * 1.5
         t2 = price + sgn * risk * 2.5
         t3 = price + sgn * risk * 4.0
-        
+
         t1_pct = abs(t1 - price) / price * 100
         t2_pct = abs(t2 - price) / price * 100
         hit_t1 = hit_probability(df, signal, t1_pct, days=HOLD_DAYS)
         hit_t2 = hit_probability(df, signal, t2_pct, days=HOLD_DAYS)
-        
+
         qty = int(CAPITAL * RISK_PCT / 100 / risk) if risk > 0 else 0
-        
+
         conf = 7.5
         if fund_label == "Strong": conf += 0.8
         if ax.iloc[-1] > 25: conf += 0.5
@@ -521,8 +440,16 @@ def analyze_stock(symbol):
         if abs(total) >= 8: conf += 0.5
         if candle_score >= 2: conf += 0.3
         if abs(smc_score) >= 2: conf += 0.3
+
+        # 1-Week Historical Hit Filter
+        if hit_t1 is not None:
+            if hit_t1 >= 50:
+                conf += 0.5
+            elif hit_t1 < 35:
+                return {"sym": sym, "error": "5-din hit rate kam hai (1-week ke liye skip)"}
+
         conf = min(10.0, round(conf, 1))
-        
+
         result.update({
             "sl": round(sl, 2), "t1": round(t1, 2), "t2": round(t2, 2), "t3": round(t3, 2),
             "t1_pct": round(t1_pct, 2), "t2_pct": round(t2_pct, 2),
@@ -537,7 +464,6 @@ def analyze_stock(symbol):
 def build_kundli(r):
     if "error" in r:
         return f"❌ {r['sym']}: {r['error']}"
-    
     sig_emoji = "🟢" if r["signal"] == "BUY" else "🔴" if r["signal"] == "SELL" else "🟡"
     lines = [
         f"📜 <b>STOCK KUNDLI — {r['sym'].replace('.NS','')}</b>",
@@ -565,7 +491,6 @@ def build_kundli(r):
         f"🏗️ <b>SUPPORT/RESISTANCE</b>",
         f" • Support: ₹{r['support']} | Resistance: ₹{r['resistance']}",
     ]
-    
     if "sl" in r:
         lines.extend([
             "",
@@ -581,7 +506,6 @@ def build_kundli(r):
             lines.append(f"📊 <b>Historical Hit</b>: past 2 saal mein aise setup se T1 5-din mein {r['hit_t1']}% baar hit hua")
         if r.get("hit_t2") is not None:
             lines.append(f"📊 T2 5-din mein {r['hit_t2']}% baar")
-    
     lines.extend([
         "",
         "⚠️ <i>Educational only. No guarantee. SL zaroor lagao.</i>",
@@ -620,13 +544,35 @@ def journal_add(r):
     jsave(rows)
     return True
 
+def update_open_trades():
+    rows = jload()
+    if not rows:
+        return
+    changed = False
+    for x in rows:
+        if x["status"] != "OPEN":
+            continue
+        try:
+            days = (date.today() - date.fromisoformat(x["date"])).days
+        except Exception:
+            continue
+        if days >= 7:
+            x["status"] = "CLOSED"
+            x["exit"] = "1-Week Time Exit"
+            x["exit_date"] = date.today().isoformat()
+            changed = True
+            send_telegram(f"⏰ <b>{x['sym']}</b>: 1 Week poora ho gaya. Trade exit karein. Ab naya trade dekhein.")
+    if changed:
+        jsave(rows)
+
 # ========================================================
 # SCAN
 # ========================================================
 def scan_watchlist(send_top=2):
+    update_open_trades()
     logging.info(f"Scanning {len(WATCHLIST)} stocks...")
     results = []
-    for i, sym in enumerate(WATCHLIST):
+    for sym in WATCHLIST:
         try:
             r = analyze_stock(sym)
             if "error" not in r and r["signal"] in ("BUY", "SELL") and r.get("confidence", 0) >= MIN_SCORE:
@@ -634,18 +580,18 @@ def scan_watchlist(send_top=2):
         except Exception as e:
             logging.warning(f"{sym}: {e}")
         time.sleep(0.15)
-    
+
     results.sort(key=lambda x: (-x["confidence"], -abs(x["total_score"])))
-    
+
     for r in results[:send_top]:
         kundli = build_kundli(r)
         send_telegram(kundli)
         journal_add(r)
         time.sleep(1)
-    
+
     if not results:
         send_telegram(f"⚪ <b>Stock Guru Pro scan:</b> Aaj {len(WATCHLIST)} stocks mein se koi {MIN_SCORE}+ confidence setup nahi mila. Wait karein.")
-    
+
     logging.info(f"Found {len(results)} confirmed setups, sent top {min(send_top, len(results))}")
 
 # ========================================================
