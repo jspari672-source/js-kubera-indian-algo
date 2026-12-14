@@ -1,35 +1,22 @@
-name: JS Kubera Indian Algo 24x7 Bot
+name: Stock Guru Pro
 
 on:
   schedule:
-    # Mon-Fri har 5 minute (03:30 UTC = 9:00 AM IST se 10:05 UTC = 3:35 PM IST)
-    - cron: '*/5 3-10 * * 1-5'
+    - cron: '*/5 3-10 * * 1-5'   # Market hours (IST), Mon-Fri
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  run-kubera-bot:
+  run:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repo
-        uses: actions/checkout@v4
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-
-      - name: Install Libraries
-        run: pip install yfinance pandas numpy requests
-
-      - name: Run Kubera Indian Algo Bot
-        run: python kubera_algo.py
-
-      - name: Save Bot Memory
-        run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
-          git add indian_master_state.json || true
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Update Kubera bot state" && git push)
+      - name: Install
+        run: pip install numpy pandas requests yfinance
+      - name: Run
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python stock_guru.py --scan
