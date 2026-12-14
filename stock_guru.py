@@ -28,7 +28,7 @@ CAPITAL = float(os.getenv("CAPITAL", 3000))       # your real capital
 RISK_PCT = float(os.getenv("RISK_PCT", 2.0))      # 2% per trade (recommended 1-2%)
 MAX_OPEN_TRADES = int(os.getenv("MAX_OPEN_TRADES", 2))
 MAX_OPEN_RISK_PCT = float(os.getenv("MAX_OPEN_RISK_PCT", 5.0))
-MIN_SCORE = float(os.getenv("MIN_SCORE", 7.5))    # confidence threshold
+MIN_SCORE = float(os.getenv("MIN_SCORE", 7.5))    # confidence threshold (7.5 for testing)
 HOLD_DAYS = int(os.getenv("HOLD_DAYS", 5))        # 1 week = 5 trading days
 
 # ========================================================
@@ -349,15 +349,14 @@ def market_context():
     return ctx
 
 # ========================================================
-# FUNDAMENTALS + COMPANY PROFILE
+# FUNDAMENTALS + COMPANY PROFILE (FIXED!)
 # ========================================================
 def fundamentals(tk):
     try:
         i = tk.info
     except Exception:
         return None, [], "", ""
-    pts, n = 0, [], "", ""
-    # Business summary
+    pts, n = 0, []   # <-- YAHAN FIX KIYA HAI (pehle 4 values thi)
     biz = (i.get("longBusinessSummary") or "").strip()
     biz_words = biz.split()
     biz = " ".join(biz_words[:40]) + ("..." if len(biz_words) > 40 else "")
@@ -368,8 +367,6 @@ def fundamentals(tk):
     pm, dy, ins = i.get("profitMargins"), i.get("dividendYield"), i.get("heldPercentInsiders")
     tgt = i.get("targetMeanPrice")
     mc = i.get("marketCap")
-    hi52 = i.get("fiftyTwoWeekHigh")
-    lo52 = i.get("fiftyTwoWeekLow")
     
     if pe:
         n.append(f"PE {pe:.1f}"); pts += 1 if pe < 30 else -1
@@ -405,7 +402,6 @@ def fundamentals(tk):
 # HIT PROBABILITY (historical)
 # ========================================================
 def hit_probability(df, side, target_pct, days=5):
-    """Past 2 saal mein kitni baar is stock ne 5 din mein target_pct move kiya"""
     closes = df["Close"].dropna().values
     if len(closes) < days + 30:
         return None
@@ -449,7 +445,6 @@ def analyze_stock(symbol):
     vol_avg = df["Volume"].rolling(20).mean()
     vol_ratio = float(df["Volume"].iloc[-1] / vol_avg.iloc[-1]) if vol_avg.iloc[-1] > 0 else 1.0
     
-    # Technical score
     tech = 0
     if price > e200.iloc[-1]: tech += 2
     else: tech -= 2
@@ -471,22 +466,18 @@ def analyze_stock(symbol):
     if vol_ratio > 1.5: tech += 1
     elif vol_ratio < 0.7: tech -= 1
     
-    # SMC
     smc_score, smc_notes = smc_analysis(df)
     tech += smc_score
     
-    # Candles
     candle_score, candle_names = candle_patterns(df)
     tech += candle_score
     
-    # Fundamentals
     fund_label, fund_notes, biz, industry = fundamentals(tk)
     fund_bonus = {"Strong": 2, "Average": 0, "Weak": -2}.get(fund_label, 0)
     
     total = tech + fund_bonus
     signal = "BUY" if total >= 5 else "SELL" if total <= -5 else "WAIT"
     
-    # Support/Resistance
     sr_support = float(df["Low"].iloc[-20:].min())
     sr_resist = float(df["High"].iloc[-20:].max())
     
@@ -506,7 +497,6 @@ def analyze_stock(symbol):
         "st": int(st.iloc[-1]),
     }
     
-    # 1-Week Swing Plan
     if signal in ("BUY", "SELL"):
         a_val = float(a.iloc[-1])
         if a_val <= 0: a_val = price * 0.015
@@ -517,7 +507,6 @@ def analyze_stock(symbol):
         t2 = price + sgn * risk * 2.5
         t3 = price + sgn * risk * 4.0
         
-        # Hit probability
         t1_pct = abs(t1 - price) / price * 100
         t2_pct = abs(t2 - price) / price * 100
         hit_t1 = hit_probability(df, signal, t1_pct, days=HOLD_DAYS)
@@ -525,7 +514,6 @@ def analyze_stock(symbol):
         
         qty = int(CAPITAL * RISK_PCT / 100 / risk) if risk > 0 else 0
         
-        # Confidence score (0-10)
         conf = 7.5
         if fund_label == "Strong": conf += 0.8
         if ax.iloc[-1] > 25: conf += 0.5
@@ -656,7 +644,7 @@ def scan_watchlist(send_top=2):
         time.sleep(1)
     
     if not results:
-        send_telegram(f"⚪ <b>Stock Guru Pro scan:</b> Aaj {len(WATCHLIST)} stocks mein se koi 8.5+ confidence setup nahi mila. Wait karein.")
+        send_telegram(f"⚪ <b>Stock Guru Pro scan:</b> Aaj {len(WATCHLIST)} stocks mein se koi {MIN_SCORE}+ confidence setup nahi mila. Wait karein.")
     
     logging.info(f"Found {len(results)} confirmed setups, sent top {min(send_top, len(results))}")
 
@@ -669,7 +657,6 @@ def main():
     if "--scan" in sys.argv:
         scan_watchlist(send_top=2)
         return
-    # Manual mode: single stock kundli
     sym = input("Stock symbol (e.g. TCS): ").strip()
     if sym:
         r = analyze_stock(sym)
