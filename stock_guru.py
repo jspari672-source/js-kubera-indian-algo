@@ -28,7 +28,7 @@ CAPITAL = float(os.getenv("CAPITAL", 3000))        # your real capital
 RISK_PCT = float(os.getenv("RISK_PCT", 2.0))       # 2% risk per trade
 MAX_OPEN_TRADES = int(os.getenv("MAX_OPEN_TRADES", 2))
 MAX_OPEN_RISK_PCT = float(os.getenv("MAX_OPEN_RISK_PCT", 5.0))
-MIN_SCORE = float(os.getenv("MIN_SCORE", 7.5))     # confidence threshold for testing
+MIN_SCORE = float(os.getenv("MIN_SCORE", 8.5))     # confidence threshold for testing
 HOLD_DAYS = int(os.getenv("HOLD_DAYS", 5))         # 1 week = 5 trading days
 
 # ========================================================
@@ -433,7 +433,7 @@ def analyze_stock(symbol):
 
         qty = int(CAPITAL * RISK_PCT / 100 / risk) if risk > 0 else 0
 
-        conf = 7.5
+        conf = 6.5
         if fund_label == "Strong": conf += 0.8
         if ax.iloc[-1] > 25: conf += 0.5
         if vol_ratio > 1.5: conf += 0.5
@@ -445,7 +445,7 @@ def analyze_stock(symbol):
         if hit_t1 is not None:
             if hit_t1 >= 50:
                 conf += 0.5
-            elif hit_t1 < 35:
+            elif hit_t1 < 45:
                 return {"sym": sym, "error": "5-din hit rate kam hai (1-week ke liye skip)"}
 
         conf = min(10.0, round(conf, 1))
